@@ -25,6 +25,12 @@ tools/
 .plan-mode/
 *.log
 
+# 本地调试产物（截图/数据库/拉取的 APK 等，不进仓库）
+/tmp/
+
+# 本地交接文件（含本地绝对路径，不进公开仓库）
+/handoff.md
+
 # OS 噪音
 .DS_Store
 Thumbs.db

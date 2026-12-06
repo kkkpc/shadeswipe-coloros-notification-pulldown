@@ -12,6 +12,7 @@ BUILD_TOOLS="${BUILD_TOOLS:?请设置 BUILD_TOOLS（含 aapt2/d8/zipalign/apksig
 KEYSTORE="${KEYSTORE:?请设置 KEYSTORE（你自己的 jks 路径，勿提交）}"
 STOREPASS="${STOREPASS:?请设置 STOREPASS（keystore 密码，勿写入文件）}"
 KEYPASS="${KEYPASS:-$STOREPASS}"
+export STOREPASS KEYPASS
 ALIAS="${ALIAS:-shadeswipe}"
 
 export PATH="$JAVA_HOME/bin:$PATH"
@@ -41,10 +42,11 @@ mkdir -p "$build/classes" "$build/stubclasses"
     -d "$build/classes" \
     $(find "$root/src" -name '*.java')
 
-# 3) d8 转 dex：只输入 MainHook 两个 class，避免 stub 进 dex 触发 d8 内部错误
+# 3) d8 转 dex：只输入模块源码 class，避免 stub 进 dex 触发 d8 内部错误
 "$d8" --release --lib "$ANDROID_JAR" --min-api 29 --output "$build" \
     "$build/classes/dev/benm1/shadeswipe/MainHook.class" \
-    "$build/classes/dev/benm1/shadeswipe/MainHook\$ShadeReplacement.class"
+    "$build/classes/dev/benm1/shadeswipe/MainHook\$DispatchHook.class" \
+    "$build/classes/dev/benm1/shadeswipe/MainHook\$IconFallenHook.class"
 
 # 4) 打包资源 + manifest
 "$aapt2" link -I "$ANDROID_JAR" --manifest "$root/AndroidManifest.xml" \
@@ -57,7 +59,7 @@ cp "$build/base-unsigned.apk" "$build/withdex.apk"
 # 6) 对齐 + 签名
 "$zipalign" -f 4 "$build/withdex.apk" "$build/aligned.apk"
 "$apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$ALIAS" \
-    --ks-pass "pass:$STOREPASS" --key-pass "pass:$KEYPASS" \
+    --ks-pass env:STOREPASS --key-pass env:KEYPASS \
     --out "$build/shadeswipe.apk" "$build/aligned.apk"
 "$apksigner" verify "$build/shadeswipe.apk"
 
