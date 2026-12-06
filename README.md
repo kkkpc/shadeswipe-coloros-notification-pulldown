@@ -92,3 +92,43 @@ adb logcat -d | grep ShadeSwipe                  # 期望 hooked ok
 - 若 `hooked ok` 但手势无效，需回到反编译产物核对 `BranchSearchHelper.startGlobSearch` 的签名（可能随固件变化）。
 - 原生顶部左侧下滑已出纯通知列表；本模块仅为「桌面中间下滑也出通知」的实验方案。
 - 上游 robots.txt 声明 `ai-input=yes, ai-train=no`；本项目仅用于阅读、摘要与个人设备实验，不用于训练或批量转载。
+
+## 7. 踩坑记录（摘要）
+
+详细条目见 [doc/坑点大全.md](doc/坑点大全.md)。这里只列最耗时、最容易重犯的几类。
+
+### 编译类
+
+| 坑 | 现象 | 解法 |
+| --- | --- | --- |
+| D8 对匿名内部类报 NPE | `Cannot invoke "String.length()" because "<parameter1>" is null`，无 `classes.dex` 产出，随后 `zip error: Nothing to do!` | 把匿名 `XC_MethodReplacement` 改成命名静态内部类 `MainHook.ShadeReplacement`；d8 只显式输入这两个 class |
+| stub 被打进 dex | 与框架真实类冲突 | stub 只参与 javac；`dexdump classes.dex \| grep 'Class descriptor'` 必须只出现 `MainHook` 与 `MainHook$ShadeReplacement` |
+| 签名密钥误入仓库 | 安全红线 | `.gitignore` 排除 `*.jks` / `build/` / `tools/`；README 与脚本只留 `<你的密码>` 占位符 |
+
+### 设备与环境类
+
+| 坑 | 现象 | 解法 |
+| --- | --- | --- |
+| 临时 root 不能重启 | 重启即掉 KernelSU root | 全程不 `adb reboot`/fastboot/flash；让模块生效只用 `am force-stop com.android.launcher` |
+| adb 拿不到 root | `su: inaccessible or not found`；`adb root` → `adbd cannot run as root in production builds` | 需要 root 的写操作只能由用户在 KernelSU/Termux 手动执行 |
+| Shizuku 不是 root | `shizuku_server` 以 **shell uid** 运行 | 它读不了 `/data/adb`，不能用于改 lspd 数据库 |
+| 设备会断连 | `adb devices` 变空；WiFi adb 尤其易掉 | 每步前 `adb devices`；出问题先 `adb reconnect` 或重新插 USB |
+| adb server 端口被占 | `could not install *smartsocket* listener: Address already in use` | `pkill -f adb` 后重试；不要用 `ADB_SERVER_SOCKET` 调本地端口（会被当成远程 host） |
+
+### LSPosed 框架类
+
+| 坑 | 现象 | 解法 |
+| --- | --- | --- |
+| API 100/102 不兼容 | 模块装了但完全没日志 | 改用 legacy XposedBridge（`IXposedHookLoadPackage` + `XC_MethodReplacement`），`xposedminversion=53` |
+| fork 管理器无模块 UI | `me.aether.lsposed` 1.0.8 只有 1 个 MainActivity、内置 HOOKS 分类页；`enabled=0` 一直改不掉 | 两条路：装标准 LSPosed 管理器；或经 KernelSU 终端直接改 lspd 数据库 |
+| 加固 APK 无法静态分析 | classes.dex 68 MB 仅 341 个类，版本串落在 base64 噪音里 | 别在静态分析上死磕，直接走运行时读数据库 |
+
+### 验证方法类
+
+| 坑 | 现象 | 解法 |
+| --- | --- | --- |
+| 人工配合时序对不上 | 让用户在某时间窗内下滑，监控日志全程 `Launcher` | 改用自动化 `input swipe` 自己注入手势 |
+| 只看焦点分不清面板 | 通知列表与控制中心焦点都是 `NotificationShade` | 必须 `uiautomator dump` 读面板文字：有 `自动旋转/手电筒` 等磁贴词=控制中心，有具体通知条目=通知列表 |
+| uiautomator 报 idle 超时 | `ERROR: could not get idle state` 但 XML 已写出 | 加 `--compressed`，稍等 1 秒再 `cat`，不必重跑 |
+| logcat 缓冲区滚出 | 几小时后查不到历史测试日志 | 需要结果时当场重跑（带 run_id 过滤） |
+
