@@ -1,8 +1,12 @@
 # ShadeSwipe · ColorOS 桌面下滑展开通知列表
 
-一个针对 ColorOS / OPPO 桌面（`com.android.launcher`）的 LSPosed 模块实验：把桌面手势触发的「全局搜索」入口替换成展开**通知列表**（`NotificationShade`），且**不进入控制中心磁贴面板**，也不打开 HEYTAP 全局搜索（`com.heytap.quicksearchbox`）。
+一个针对 ColorOS / OPPO 桌面（`com.android.launcher`）的 LSPosed 模块：让**桌面空白处单指下滑**直接展开**通知列表**（`NotificationShade`），而不是控制中心磁贴面板，也不打开 HEYTAP 全局搜索。
 
-> 状态（2026-12-06）：**模块源码与构建链已就绪并覆盖安装到设备；但截至本记录，模块尚未被设备上的 LSPosed fork 启用（`enabled=0`），`hooked ok` 未实测出现。** 本文如实区分「已观测」与「未验证」，不宣称已完成。
+> 状态（2026-12-06）：**✅ 已在 ColorOS 17 / Android 17 真机验证成功。** 关键日志 `expandNotificationsPanel invoked OK`，截图确认展开的是纯通知列表。详见 [doc/结案文档.md](doc/结案文档.md)。
+
+## 使用前提（重要）
+
+桌面设置必须选「**下拉 = 通知中心和控制中心**」。这是 hook 生效的必要条件：该选项使 `OplusStatusBarTouchController` 接管桌面下滑手势（`SlideDownType=6`），否则手势走全局搜索路径，hook 不会被调用。详见结案文档第 2 节。
 
 ---
 
