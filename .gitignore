@@ -1,0 +1,30 @@
+# 签名密钥与凭证（绝不能进仓库）
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+
+# 构建产物
+build/
+*.apk
+*.dex
+*.class
+*.idsig
+*.so
+
+# 外部工具链（452 MB，非项目源码）
+tools/
+
+# 本地二进制依赖
+*.jar
+*.aar
+*.zip
+
+# 计划/临时文件
+.plan-mode/
+*.log
+
+# OS 噪音
+.DS_Store
+Thumbs.db
