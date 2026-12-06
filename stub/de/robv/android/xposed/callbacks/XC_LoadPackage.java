@@ -1,6 +1,7 @@
-package de.robv.android.xposed;
+package de.robv.android.xposed.callbacks;
+
 public abstract class XC_LoadPackage {
-    public static class LoadPackageParam {
+    public static class LoadPackageParam extends XCallback.Param {
         public String packageName;
         public String processName;
         public ClassLoader classLoader;

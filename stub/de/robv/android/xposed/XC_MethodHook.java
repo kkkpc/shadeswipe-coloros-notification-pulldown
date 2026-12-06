@@ -3,17 +3,23 @@ import java.lang.reflect.Member;
 public abstract class XC_MethodHook {
     public XC_MethodHook() {}
     public XC_MethodHook(int priority) {}
-    protected Object beforeHookedMethod(MethodHookParam param) throws Throwable { return null; }
-    protected Object afterHookedMethod(MethodHookParam param) throws Throwable { return null; }
-    public static class MethodHookParam<T> {
+    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {}
+    protected void afterHookedMethod(MethodHookParam param) throws Throwable {}
+    public static class MethodHookParam {
         public Member method;
         public Object thisObject;
         public Object[] args;
-        public T result;
-        public Throwable throwable;
-        public boolean returnEarly;
+        private Object result;
+        private Throwable throwable;
+        public Object getResult() { return result; }
+        public void setResult(Object r) { this.result = r; }
+        public Throwable getThrowable() { return throwable; }
+        public void setThrowable(Throwable t) { this.throwable = t; }
+        public boolean hasThrowable() { return throwable != null; }
+        public Object getResultOrThrowable() throws Throwable {
+            if (throwable != null) throw throwable;
+            return result;
+        }
     }
-    public static class Unhook {
-        public void unhook() {}
-    }
+    public class Unhook { public void unhook() {} }
 }
