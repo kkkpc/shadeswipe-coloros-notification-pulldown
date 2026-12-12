@@ -46,7 +46,8 @@ mkdir -p "$build/classes" "$build/stubclasses"
 "$d8" --release --lib "$ANDROID_JAR" --min-api 29 --output "$build" \
     "$build/classes/dev/benm1/shadeswipe/MainHook.class" \
     "$build/classes/dev/benm1/shadeswipe/MainHook\$DispatchHook.class" \
-    "$build/classes/dev/benm1/shadeswipe/MainHook\$IconFallenHook.class"
+    "$build/classes/dev/benm1/shadeswipe/MainHook\$IconFallenHook.class" \
+    "$build/classes/dev/benm1/shadeswipe/MainHook\$TwoFingerSwipeHook.class"
 
 # 4) 打包资源 + manifest
 "$aapt2" link -I "$ANDROID_JAR" --manifest "$root/AndroidManifest.xml" \
