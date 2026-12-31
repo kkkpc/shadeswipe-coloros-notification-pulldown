@@ -45,6 +45,7 @@ mkdir -p "$build/classes" "$build/stubclasses"
 # 3) d8 转 dex：只输入模块源码 class，避免 stub 进 dex 触发 d8 内部错误
 "$d8" --release --lib "$ANDROID_JAR" --min-api 29 --output "$build" \
     "$build/classes/dev/benm1/shadeswipe/MainHook.class" \
+    "$build/classes/dev/benm1/shadeswipe/MainHook\$DispatchHook.class" \
     "$build/classes/dev/benm1/shadeswipe/MainHook\$IconFallenHook.class" \
     "$build/classes/dev/benm1/shadeswipe/MainHook\$TwoFingerSwipeHook.class"
 

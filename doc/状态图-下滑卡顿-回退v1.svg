@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="PingFang SC, Hiragino Sans GB, sans-serif">
+  <rect width="1600" height="1000" fill="#f7f7f5"/>
+  <text x="60" y="86" font-size="44" font-weight="bold" fill="#111">下滑打开通知中心 · 当前状态</text>
+  <rect x="1300" y="40" width="240" height="60" rx="8" fill="#fff" stroke="#1a7f37" stroke-width="4"/>
+  <text x="1420" y="82" font-size="36" font-weight="bold" text-anchor="middle" fill="#1a7f37">已回退到 v1</text>
+  <line x1="60" y1="110" x2="1540" y2="110" stroke="#ccc" stroke-width="2"/>
+
+  <rect x="60" y="140" width="1480" height="170" rx="10" fill="#fff" stroke="#1a7f37" stroke-width="4"/>
+  <text x="800" y="222" font-size="50" font-weight="bold" text-anchor="middle" fill="#1a7f37">已回退：恢复 v1 下滑 hook</text>
+  <text x="800" y="278" font-size="26" text-anchor="middle" fill="#444">ACTION_UP 调 expandNotificationsPanel() + setResult(null) 阻断原转发 · 上滑双保险不变</text>
+
+  <text x="60" y="380" font-size="32" font-weight="bold" fill="#111">方案 A 的实测结果（已放弃）</text>
+  <line x1="60" y1="396" x2="760" y2="396" stroke="#ccc" stroke-width="2"/>
+  <text x="60" y="444" font-size="24" fill="#222">· 移除下滑 hook，下滑全交原生链</text>
+  <text x="60" y="486" font-size="24" fill="#222">· 卡顿确实消失：p95 帧耗时 7.8–8.1 ms（原 11.6–13.1）</text>
+  <text x="60" y="528" font-size="24" fill="#222">· 动画期帧间隔最大 8.4 ms，无 50–68 ms 簇</text>
+  <text x="60" y="570" font-size="24" fill="#222">· 但原生跟手动画拖慢操作，用户反馈 v1 更丝滑</text>
+  <text x="60" y="620" font-size="24" fill="#c00">✗ 体验不达标 → 回退</text>
+
+  <text x="820" y="380" font-size="32" font-weight="bold" fill="#111">回退后的真机验证（已做）</text>
+  <line x1="820" y1="396" x2="1540" y2="396" stroke="#ccc" stroke-width="2"/>
+  <text x="820" y="444" font-size="24" fill="#222">✓ 新 APK 已安装到 PLB110，sha256 0f4fb9ff…46ff27</text>
+  <text x="820" y="486" font-size="24" fill="#222">✓ 三个 hook 全部安装（下滑 + 单指上滑 + 双指上滑）</text>
+  <text x="820" y="528" font-size="24" fill="#222">✓ x=628 / 1100 / 200 下滑都开纯通知列表</text>
+  <text x="820" y="570" font-size="24" fill="#222">✓ 单指、双指上滑由用户亲测通过</text>
+  <text x="820" y="620" font-size="24" fill="#666">→ 下滑体验回到 v1 的「直接弹出、无跟手动画」</text>
+
+  <rect x="60" y="700" width="1480" height="200" rx="10" fill="#fff" stroke="#e0a800" stroke-width="3"/>
+  <text x="90" y="760" font-size="30" font-weight="bold" fill="#b8860b">遗留</text>
+  <text x="90" y="806" font-size="24" fill="#333">· v1/v2 下滑 hook 路径的 50–68ms 帧间隔簇在方案 A 测量中出现过，回退后体验以用户实测为准</text>
+  <text x="90" y="848" font-size="24" fill="#333">· 若再优化，方向是「保留 v1 的直接弹出体验」的同时消除 SystemUI 缺 ACTION_UP 的卡顿</text>
+  <text x="90" y="884" font-size="20" fill="#888">排查记录见 doc/排查-下滑卡顿-2026-12-20.md</text>
+
+  <text x="800" y="955" font-size="22" text-anchor="middle" fill="#999">2026-12-31 · 回退 v1 下滑 hook · 上滑双保险保留</text>
+</svg>

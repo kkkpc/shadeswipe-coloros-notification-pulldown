@@ -6,13 +6,14 @@
 - 桌面空白处**单指上滑**：打开 HEYTAP 全局搜索（v1，已真机验证）。
 - 桌面空白处**双指上滑**：打开 HEYTAP 全局搜索（第二版新增，与单指互为双保险）。
 
-> 加双指的原因：单指上滑触发不够丝滑，故增加双指上滑做双保险；两种上滑都开搜索。
->
-> **2026-12-31 变更（方案 A）**：下滑手势不再由模块接管——模块已移除下滑 hook（不再调用 `expandNotificationsPanel()`，也不再阻断原转发），下滑完全交给 Launcher → SystemUI 原生转发链。原因：v2 在 ACTION_UP 阻断原转发导致 SystemUI 收不到配对 UP，展开卡顿（排查记录见 [doc/排查-下滑卡顿-2026-12-20.md](doc/排查-下滑卡顿-2026-12-20.md)）。下滑为通知列表还是控制中心，取决于系统原生分区行为（`x < 628` 通知列表，`x >= 628` 控制中心）。
+> 加双指的原因：单指上滑触发不够丝滑，故增加双指上滑做双保险；两种上滑都开搜索，下滑仍是通知列表。
 
 ## 当前验证状态
 
-- 下滑展开通知列表：v1 已在 ColorOS 17 / Android 17 真机验证（原验收记录见 [doc/结案文档.md](doc/结案文档.md)）；v2 引入卡顿，方案 A 已移除下滑 hook，**待真机验证**（当前 OPPO 真机未连接）。
+> **2026-12-31**：曾试过「方案 A：移除下滑 hook、下滑全交原生链」——卡顿确实消失（framestats p95 7.8–8.1ms），但原生跟手动画拖慢操作节奏，用户反馈 v1 体验更丝滑。已回退到 v1 的下滑 hook 实现，上滑双保险不变。
+
+
+- 下滑展开通知列表：已在 ColorOS 17 / Android 17 真机验证；原验收记录见 [doc/结案文档.md](doc/结案文档.md)。
 - 单指上滑打开全局搜索：2026-12-07 真机验证通过（v1）。
 - 双指上滑打开全局搜索：2026-12-12 真机验证通过。同一轮验收还覆盖了两条误触负控（上滑后横移、上滑后捏合）与三指上滑，均不触发；负控有判别力——把容差临时放大到失效的变异版会真的误开搜索。
 
@@ -22,7 +23,7 @@
 
 ## Hook 设计
 
-1. 下滑：**无 hook**。由 Launcher 原生 `StatusBarTouchController.dispatchTouchEvent` → `SystemUiProxy.onStatusBarTouchEvent` → SystemUI `LauncherProxyService` → `ShadeViewController.handleExternalTouch` 处理。
+1. 下滑 hook `StatusBarTouchController.dispatchTouchEvent(MotionEvent)`，在桌面手势 ACTION_UP 调用 `StatusBarManager.expandNotificationsPanel()`。
 2. 单指上滑 hook（v1）`IconFallenStatesTouchController.onControllerInterceptTouchEvent(MotionEvent)` 的 after-hook：原方法返回 `true`（识别到图标下沉）时调 `BranchSearchHelper.startGlobSearch(Context)`，再复位图标并改返回 `false`。
 3. 双指上滑 hook（v2）`Launcher.dispatchTouchEvent(MotionEvent)` 的 before-hook，自行维护状态机：`ACTION_DOWN` 记起点 → `ACTION_POINTER_DOWN` 要求**恰好两指**并记录两指基线坐标与间距 → `ACTION_MOVE` 判定两指均向上且中心位移超阈值（屏高约 6%，保底 90px）→ `ACTION_POINTER_UP`/`ACTION_UP` 调搜索，`triggered` 防重复，抬指即终结本次手势。MOVE 期间全程校验：水平漂移超过竖向阈值、两指竖向位移严重不一致、指间距变化超过竖向阈值的一半，或指针数不等于 2，都会**立即作废本次手势**（撤销已置位的有效标记），因此「先上滑再横移/捏合」不会误开搜索；`ACTION_POINTER_DOWN` 时若已超过两指（三指以上）同样直接作废。
 4. 为何双指要独立 hook：DEX 反编译确认图标下沉控制器在 `getPointerCount() >= 2` 时直接返回 false（拒绝多指），故单指 hook 对双指无效，需另起 hook 点。
