@@ -45,24 +45,107 @@ public class MainHook implements IXposedHookLoadPackage {
     private static final String LAUNCHER = "com.android.launcher.Launcher";
 
     // ─────────────────────────────────────────────────────────────
-    // 下滑 hook：ACTION_UP 展开通知列表（v1 已真机验证，保持不变）
+    // 下滑 hook（B1 方案乙）：全程接管，从 ACTION_DOWN 起阻断原转发，
+    // 单指向下越过阈值即调用一次 expandNotificationsPanel()。
+    //
+    // 背景：OplusStatusBarTouchController.onControllerInterceptTouchEvent 判定
+    // 下滑后，通过 CachedEventDispatcher.c(consumer) 重放缓存的 DOWN/MOVE 到
+    // StatusBarTouchController.dispatchTouchEvent（真机日志已证实 DOWN/MOVE/UP
+    // 全部经过本 hook）。因此可以在 DOWN 阶段就 setResult(null) 跳过原方法，
+    // SystemUiProxy.onStatusBarTouchEvent 不再被调用 → SystemUI 收不到任何事件。
+    //
+    // 取消语义（重要）：DOWN 一旦阻断，手势已无法完整交还给其他 Controller。
+    // 因此横移 / 多指 / 上滑 / 异常等"取消"只是终止本状态机并继续吞掉本次手势
+    // 剩余事件（MOVE/UP/CANCEL），绝不重新放行、不重复触发展开。
     // ─────────────────────────────────────────────────────────────
     public static class DispatchHook extends XC_MethodHook {
+        /** 触发阈值：单指向下位移（px）。可配置，初始 120px。 */
+        private static final float THRESHOLD_PX = 120f;
+        /** 水平漂移容差：|dx| 超过它就终止本次手势。 */
+        private static final float HORIZONTAL_TOLERANCE_PX = 120f;
+        /** 若判定为上滑（dy < -UP_CANCEL_PX）则终止。 */
+        private static final float UP_CANCEL_PX = 40f;
+        /** 诊断日志开关（验证用，默认开，确认后关）。 */
+        private static final boolean DEBUG = true;
+
+        private boolean tracking;      // 本次手势由我们跟踪中
+        private boolean done;          // 已触发过 / 已终止（本次手势不再处理）
+        private float downX;
+        private float downY;
+
         @Override
         protected void beforeHookedMethod(MethodHookParam param) {
             MotionEvent ev = (MotionEvent) param.args[0];
             if (ev == null) return;
+            int action = ev.getActionMasked();
 
-            if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
-                Context ctx = resolveContext(param.thisObject);
-                if (ctx == null) {
-                    XposedBridge.log(TAG + ": expand skipped, context unresolved");
-                    return;
-                }
-                if (expandNotifications(ctx)) {
-                    param.setResult(null);   // 阻断原转发，避免 SystemUI 再处理
-                }
+            if (DEBUG) {
+                XposedBridge.log(TAG + ": B1 action=" + action
+                        + " x=" + ev.getX() + " y=" + ev.getY()
+                        + " pointers=" + ev.getPointerCount()
+                        + " t=" + System.nanoTime() / 1000000L);
             }
+
+            if (action == MotionEvent.ACTION_DOWN) {
+                // 新的一次手势：重置状态机
+                tracking = true;
+                done = false;
+                downX = ev.getX();
+                downY = ev.getY();
+                // 阻断原方法：dispatchTouchEvent 不再调 onStatusBarTouchEvent
+                param.setResult(null);
+                return;
+            }
+
+            if (!tracking) {
+                // 非本次跟踪的手势（例如 DOWN 已被其他路径处理）：保持原样
+                return;
+            }
+
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                // 结束：清理状态并阻断原方法
+                cleanup();
+                param.setResult(null);
+                return;
+            }
+
+            if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                // 多指：终止本次手势（继续吞掉剩余事件，不放行）
+                done = true;
+                param.setResult(null);
+                return;
+            }
+
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (!done) {
+                    float dy = ev.getY() - downY;          // 向下为正
+                    float dx = ev.getX() - downX;
+                    if (Math.abs(dx) > HORIZONTAL_TOLERANCE_PX) {
+                        // 横移 → 终止（不放行）
+                        done = true;
+                    } else if (dy < -UP_CANCEL_PX) {
+                        // 上滑方向 → 终止（不放行）
+                        done = true;
+                    } else if (dy >= THRESHOLD_PX) {
+                        // 达到阈值 → 立即触发展开（仅一次）
+                        done = true;
+                        Context ctx = resolveContext(param.thisObject);
+                        if (ctx != null) {
+                            expandNotifications(ctx);
+                        }
+                    }
+                }
+                // 所有 MOVE 都阻断，不再转发 SystemUI
+                param.setResult(null);
+                return;
+            }
+        }
+
+        private void cleanup() {
+            tracking = false;
+            done = false;
+            downX = 0f;
+            downY = 0f;
         }
     }
 
