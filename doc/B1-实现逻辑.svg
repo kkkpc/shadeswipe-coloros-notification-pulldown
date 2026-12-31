@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200" font-family="PingFang SC, Hiragino Sans GB, sans-serif">
+  <rect width="1600" height="1200" fill="#f7f8fa"/>
+  <text x="60" y="72" font-size="42" font-weight="bold" fill="#111">ShadeSwipe v2.0-b1 实现逻辑</text>
+  <text x="60" y="112" font-size="22" fill="#666">全程接管下滑：DOWN 即阻断原转发 → 单指向下越过 120px → 立即 expandNotificationsPanel() → 剩余事件全部吞掉</text>
+  <line x1="60" y1="132" x2="1540" y2="132" stroke="#d0d4da" stroke-width="2"/>
+
+  <!-- 左侧：事件流（时间轴） -->
+  <text x="60" y="186" font-size="28" font-weight="bold" fill="#111">① 触摸事件时间轴（单次下滑）</text>
+
+  <!-- 时间轴横条 -->
+  <rect x="60" y="230" width="700" height="14" rx="7" fill="#e3e6eb"/>
+  <!-- DOWN -->
+  <circle cx="100" cy="237" r="18" fill="#1a7f37"/>
+  <text x="100" y="243" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff">↓</text>
+  <text x="100" y="282" font-size="18" text-anchor="middle" fill="#1a7f37">DOWN</text>
+  <!-- MOVE 序列：前几个小圆 -->
+  <circle cx="230" cy="237" r="11" fill="#e8a000"/>
+  <circle cx="330" cy="237" r="11" fill="#e8a000"/>
+  <circle cx="430" cy="237" r="11" fill="#e8a000"/>
+  <circle cx="530" cy="237" r="11" fill="#1a7f37"/>
+  <text x="530" y="212" font-size="16" text-anchor="middle" fill="#1a7f37">dy≥120</text>
+  <text x="380" y="282" font-size="18" text-anchor="middle" fill="#e8a000">MOVE（dy 累计）</text>
+  <!-- UP -->
+  <circle cx="720" cy="237" r="18" fill="#6b7280"/>
+  <text x="720" y="243" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff">↑</text>
+  <text x="720" y="282" font-size="18" text-anchor="middle" fill="#6b7280">UP</text>
+
+  <!-- 注释：每一段发生了什么 -->
+  <text x="60" y="330" font-size="18" fill="#333">• DOWN：记录 downX/downY，tracking=true，done=false，setResult(null) 阻断原方法</text>
+  <text x="60" y="362" font-size="18" fill="#333">• MOVE（dy 未到 120）：只跟踪、不转发；全部 setResult(null)</text>
+  <text x="60" y="394" font-size="18" fill="#1a7f37">• MOVE（dy≥120）：done=true，调 expandNotificationsPanel() 一次</text>
+  <text x="60" y="426" font-size="18" fill="#333">• 之后 MOVE/UP：继续 setResult(null) 阻断，不再触发</text>
+  <text x="60" y="458" font-size="18" fill="#c00">• 横移 |dx|&gt;120 / 上滑 dy&lt;-40 / 多指 POINTER_DOWN → done=true 终止，但继续吞事件</text>
+
+  <!-- 右侧：hook 调用链 -->
+  <text x="820" y="186" font-size="28" font-weight="bold" fill="#111">② 关键调用链（谁被阻断）</text>
+  <rect x="820" y="220" width="720" height="270" rx="10" fill="#fff" stroke="#d0d4da" stroke-width="2"/>
+  <text x="850" y="262" font-size="19" fill="#333">Launcher 原生识别下滑（OplusStatusBarTouchController）</text>
+  <text x="850" y="298" font-size="17" fill="#666">onControllerInterceptTouchEvent 判 dy&gt;touchSlop → 调 CachedEventDispatcher.c()</text>
+  <text x="850" y="330" font-size="17" fill="#666">→ 重放缓存的 DOWN/MOVE 到 StatusBarTouchController.dispatchTouchEvent</text>
+  <text x="850" y="368" font-size="19" font-weight="bold" fill="#1a7f37">★ 我们的 hook：dispatchTouchEvent.beforeHookedMethod</text>
+  <text x="850" y="400" font-size="17" fill="#333">DOWN 时 setResult(null) → 跳过原方法 → mSystemUiProxy.onStatusBarTouchEvent 不被调用</text>
+  <text x="850" y="428" font-size="17" fill="#c00">→ SystemUI 收不到任何事件（无原生跟手）</text>
+  <text x="850" y="462" font-size="17" fill="#333">之后所有 MOVE 也 setResult(null)，直到 UP 清理</text>
+
+  <!-- 左下：状态机 -->
+  <text x="60" y="560" font-size="28" font-weight="bold" fill="#111">③ 状态机（逐事件）</text>
+  <rect x="60" y="590" width="1480" height="280" rx="10" fill="#fff" stroke="#d0d4da" stroke-width="2"/>
+  <text x="90" y="634" font-size="19" font-weight="bold" fill="#111">ACTION_DOWN</text>
+  <text x="300" y="634" font-size="18" fill="#333">→ tracking=true, done=false, downX/downY=ev；setResult(null)</text>
+  <text x="90" y="680" font-size="19" font-weight="bold" fill="#111">ACTION_MOVE</text>
+  <text x="300" y="680" font-size="18" fill="#333">→ if !done: { dx=|x-downX|; if dx&gt;120 → done; else if dy&lt;-40 → done; else if dy≥120 → done + expandNotificationsPanel() }；setResult(null)</text>
+  <text x="90" y="726" font-size="19" font-weight="bold" fill="#111">ACTION_POINTER_DOWN</text>
+  <text x="380" y="726" font-size="18" fill="#333">→ done=true（多指取消，不放行）；setResult(null)</text>
+  <text x="90" y="772" font-size="19" font-weight="bold" fill="#111">ACTION_UP / CANCEL</text>
+  <text x="380" y="772" font-size="18" fill="#333">→ cleanup()（清 tracking/done/downX/downY）；setResult(null)</text>
+  <text x="90" y="818" font-size="18" fill="#666">取消语义：done=true 后只停止判断，事件继续被吞，直到 UP 清理 —— 绝不重新放行（DOWN 已阻断，无法交还）</text>
+
+  <!-- 右下：三个位置 + 结果 -->
+  <text x="60" y="940" font-size="28" font-weight="bold" fill="#111">④ 三个位置统一行为（无 x 判断）</text>
+  <rect x="60" y="965" width="130" height="90" rx="8" fill="#e8f3ea" stroke="#1a7f37" stroke-width="2"/>
+  <text x="125" y="1000" font-size="18" text-anchor="middle" fill="#1a7f37">x=300</text>
+  <text x="125" y="1030" font-size="16" text-anchor="middle" fill="#333">→ 通知列表</text>
+  <rect x="220" y="965" width="130" height="90" rx="8" fill="#e8f3ea" stroke="#1a7f37" stroke-width="2"/>
+  <text x="285" y="1000" font-size="18" text-anchor="middle" fill="#1a7f37">x=628</text>
+  <text x="285" y="1030" font-size="16" text-anchor="middle" fill="#333">→ 通知列表</text>
+  <rect x="380" y="965" width="130" height="90" rx="8" fill="#e8f3ea" stroke="#1a7f37" stroke-width="2"/>
+  <text x="445" y="1000" font-size="18" text-anchor="middle" fill="#1a7f37">x=1000</text>
+  <text x="445" y="1030" font-size="16" text-anchor="middle" fill="#333">→ 通知列表</text>
+
+  <text x="560" y="995" font-size="18" fill="#333">三处都进 hook、都展开通知列表</text>
+  <text x="560" y="1027" font-size="18" fill="#333">9/9 次 framestats 无 66ms 空洞</text>
+  <text x="560" y="1059" font-size="18" fill="#333">上滑两个 hook（IconFallen / TwoFingerSwipe）未改动</text>
+</svg>
