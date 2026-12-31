@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="PingFang SC, Hiragino Sans GB, sans-serif">
+  <rect width="1600" height="1000" fill="#f7f7f5"/>
+  <!-- 顶部标题 -->
+  <text x="60" y="86" font-size="44" font-weight="bold" fill="#111">下滑打开通知中心 · 卡顿修复状态</text>
+  <rect x="1330" y="40" width="210" height="60" rx="8" fill="#fff" stroke="#1a7f37" stroke-width="4"/>
+  <text x="1435" y="82" font-size="36" font-weight="bold" text-anchor="middle" fill="#1a7f37">待真机验证</text>
+  <line x1="60" y1="110" x2="1540" y2="110" stroke="#ccc" stroke-width="2"/>
+
+  <!-- 状态主块 -->
+  <rect x="60" y="140" width="1480" height="170" rx="10" fill="#fff" stroke="#1a7f37" stroke-width="4"/>
+  <text x="800" y="222" font-size="52" font-weight="bold" text-anchor="middle" fill="#1a7f37">方案 A 已实施 · 代码已改 · 待真机验证</text>
+  <text x="800" y="278" font-size="26" text-anchor="middle" fill="#444">下滑 hook 已移除 · 不再阻断原转发 · 上滑双保险未改动 · 本机编译签名通过</text>
+
+  <!-- 左栏：改了什么 -->
+  <text x="60" y="380" font-size="32" font-weight="bold" fill="#111">改了什么</text>
+  <line x1="60" y1="396" x2="760" y2="396" stroke="#ccc" stroke-width="2"/>
+  <text x="60" y="444" font-size="24" fill="#222">· 删除 DispatchHook / expandNotifications / CONTROLLER</text>
+  <text x="60" y="486" font-size="24" fill="#222">· handleLoadPackage 不再安装下滑 hook</text>
+  <text x="60" y="528" font-size="24" fill="#222">· build.sh d8 输入去掉 DispatchHook.class</text>
+  <text x="60" y="570" font-size="24" fill="#222">· 上滑 IconFallenHook / TwoFingerSwipeHook 原样保留</text>
+  <text x="60" y="620" font-size="24" fill="#666">下滑改由原生链处理：</text>
+  <text x="60" y="658" font-size="22" fill="#666">StatusBarTouchController.dispatchTouchEvent → SystemUiProxy</text>
+  <text x="60" y="692" font-size="22" fill="#666">→ LauncherProxyService → ShadeViewController.handleExternalTouch</text>
+
+  <!-- 右栏：证据 -->
+  <text x="820" y="380" font-size="32" font-weight="bold" fill="#111">本机验证（已做）</text>
+  <line x1="820" y1="396" x2="1540" y2="396" stroke="#ccc" stroke-width="2"/>
+  <text x="820" y="444" font-size="24" fill="#222">✓ javac 编译通过（stub + 主源码）</text>
+  <text x="820" y="486" font-size="24" fill="#222">✓ APK 构建 + 签名通过（CN=ShadeSwipe，与旧版同证书）</text>
+  <text x="820" y="528" font-size="24" fill="#222">✓ dex 中已无 DispatchHook / StatusBarTouchController /</text>
+  <text x="820" y="562" font-size="24" fill="#222">   expandNotificationsPanel 字符串</text>
+  <text x="820" y="604" font-size="24" fill="#222">✓ 新 APK sha256 410997a6…b1661e70</text>
+  <text x="820" y="646" font-size="24" fill="#c00">✗ 真机未验证：OPPO PLB110 当前离线</text>
+
+  <!-- 待办 -->
+  <rect x="60" y="730" width="1480" height="185" rx="10" fill="#fff" stroke="#e0a800" stroke-width="3"/>
+  <text x="90" y="790" font-size="30" font-weight="bold" fill="#b8860b">下一步：接上 OPPO 真机后</text>
+  <text x="90" y="836" font-size="24" fill="#333">1. 安装新 APK → 2. framestats 验证 t+977–1250ms 窗口 0 个 &gt;33ms 间隔</text>
+  <text x="90" y="868" font-size="24" fill="#333">→ 3. 录屏确认抬起后 ≤150ms 画面开始动、无连续 3 帧冻结 → 4. 回归：抽屉/文件夹/分屏下滑 + 单指/双指上滑</text>
+  <text x="90" y="900" font-size="20" fill="#888">验收判据见 doc/排查-下滑卡顿-2026-12-20.md §9</text>
+
+  <text x="800" y="955" font-size="22" text-anchor="middle" fill="#999">2026-12-31 · 方案 A · 下滑全交原生链 · 真机不在，验证待补</text>
+</svg>
