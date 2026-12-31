@@ -15,14 +15,19 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * ShadeSwipe — 桌面下滑展开通知列表 + 桌面双指上滑触发全局搜索。
+ * ShadeSwipe — 桌面上滑（单指 / 双指）触发全局搜索。
  *
  * 目标机型：ColorOS 17（Android 17），已开启「通知与控制中心分离」模式。
  *
  * ── 下滑 → 通知列表 ─────────────────────────────────────────────
- * 前提：桌面「下拉」设置为「通知中心和控制中心」（SlideDownType=6）。
- * hook StatusBarTouchController.dispatchTouchEvent，ACTION_UP 时反射调用
- * StatusBarManager.expandNotificationsPanel()，阻断原转发。
+ * 不再由模块接管：模块不 hook 下滑手势，Launcher 原生的
+ * StatusBarTouchController.dispatchTouchEvent → SystemUiProxy.onStatusBarTouchEvent
+ * → SystemUI LauncherProxyService → ShadeViewController.handleExternalTouch
+ * 完整链路负责下拉展开（用户已批准「方案 A：不再阻断原转发，下滑全交原生链」）。
+ * 原因：v2 在 ACTION_UP 调 expandNotificationsPanel() 并 setResult(null) 阻断原转发，
+ * 导致 SystemUI 只收到 DOWN/MOVE、收不到配对的 UP，展开动画在抬起后约 300ms 才起步，
+ * 并在动画中段出现 50–68ms 帧间隔簇、收尾冻结 116ms（排查记录见
+ * doc/排查-下滑卡顿-2026-12-20.md）。
  *
  * ── 上滑 → 全局搜索（双保险）────────────────────────────────────────
  * 用户实际桌面上滑原为 OPPO「图标下沉」。单指上滑由 v1 的 IconFallenHook
@@ -30,41 +35,16 @@ import java.lang.reflect.Method;
  * TwoFingerSwipeHook 在 Launcher.dispatchTouchEvent 自行识别双指上滑。
  * 两种上滑都打开全局搜索，互为双保险。DEX 反编译确认图标下沉控制器在
  * getPointerCount() >= 2 时直接 return false，故双指必须自行识别。
- * 下滑 → 通知列表（v1 已验证）保持不变。
  */
 public class MainHook implements IXposedHookLoadPackage {
 
     private static final String TAG = "ShadeSwipe";
 
-    private static final String CONTROLLER =
-            "com.android.launcher3.uioverrides.touchcontrollers.StatusBarTouchController";
     private static final String ICON_FALLEN_CONTROLLER =
             "com.android.launcher.touch.IconFallenStatesTouchController";
     private static final String BRANCH_SEARCH_HELPER =
             "com.android.launcher3.allapps.branch.BranchSearchHelper";
     private static final String LAUNCHER = "com.android.launcher.Launcher";
-
-    // ─────────────────────────────────────────────────────────────
-    // 下滑 hook：ACTION_UP 展开通知列表（v1 已真机验证，保持不变）
-    // ─────────────────────────────────────────────────────────────
-    public static class DispatchHook extends XC_MethodHook {
-        @Override
-        protected void beforeHookedMethod(MethodHookParam param) {
-            MotionEvent ev = (MotionEvent) param.args[0];
-            if (ev == null) return;
-
-            if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
-                Context ctx = resolveContext(param.thisObject);
-                if (ctx == null) {
-                    XposedBridge.log(TAG + ": expand skipped, context unresolved");
-                    return;
-                }
-                if (expandNotifications(ctx)) {
-                    param.setResult(null);   // 阻断原转发，避免 SystemUI 再处理
-                }
-            }
-        }
-    }
 
     // ─────────────────────────────────────────────────────────────
     // 单指上滑 hook（v1）：图标下沉手势 → 全局搜索（双保险之一）
@@ -324,25 +304,6 @@ public class MainHook implements IXposedHookLoadPackage {
         return null;
     }
 
-    /** 反射调用 StatusBarManager.expandNotificationsPanel()（hidden API）。 */
-    private static boolean expandNotifications(Context ctx) {
-        try {
-            Object sbm = ctx.getSystemService("statusbar");
-            if (sbm == null) {
-                XposedBridge.log(TAG + ": expand failed, statusbar service null");
-                return false;
-            }
-            Method m = Class.forName("android.app.StatusBarManager")
-                             .getMethod("expandNotificationsPanel");
-            m.setAccessible(true);
-            m.invoke(sbm);
-            return true;
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": expand failed: " + t);
-            return false;
-        }
-    }
-
     /** 安装单指上滑 hook（图标下沉 → 全局搜索，双保险之一）。 */
     private static void hookIconFallen(ClassLoader classLoader) {
         try {
@@ -382,16 +343,7 @@ public class MainHook implements IXposedHookLoadPackage {
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpp) {
         if (!"com.android.launcher".equals(lpp.packageName)) return;
 
-        // 下滑 → 通知列表
-        try {
-            XposedHelpers.findAndHookMethod(
-                    CONTROLLER, lpp.classLoader,
-                    "dispatchTouchEvent", MotionEvent.class,
-                    new DispatchHook());
-            XposedBridge.log(TAG + ": hooked " + CONTROLLER + ".dispatchTouchEvent");
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": 下滑 hook 失败: " + t);
-        }
+        // 下滑手势不再 hook：完整交给 Launcher → SystemUI 原生转发链。
 
         // 单指上滑 → 全局搜索（双保险之一）
         hookIconFallen(lpp.classLoader);
