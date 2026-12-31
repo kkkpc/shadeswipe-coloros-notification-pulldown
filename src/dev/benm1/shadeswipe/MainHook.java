@@ -65,8 +65,8 @@ public class MainHook implements IXposedHookLoadPackage {
         private static final float HORIZONTAL_TOLERANCE_PX = 120f;
         /** 若判定为上滑（dy < -UP_CANCEL_PX）则终止。 */
         private static final float UP_CANCEL_PX = 40f;
-        /** 诊断日志开关（验证用，默认开，确认后关）。 */
-        private static final boolean DEBUG = true;
+        /** 诊断日志开关（B1 收尾后关闭；需要重新排查时改回 true）。 */
+        private static final boolean DEBUG = false;
 
         private boolean tracking;      // 本次手势由我们跟踪中
         private boolean done;          // 已触发过 / 已终止（本次手势不再处理）
